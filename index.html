@@ -800,7 +800,7 @@ const PASTEL=[0xe8dccb,0xd9b8c4,0xcfe0c4,0xf0e6a8,0xb9c7d9,0xf2c9a0,0xc7d8c1];
   { const pool=new THREE.Mesh(new THREE.CircleGeometry(5.3,28),waterMat);pool.rotation.x=-Math.PI/2;pool.position.set(mx,my+1.12,mz);scene.add(pool); cyl(mx,my,mz,1.1,4,0xd4cdc0); }
   [[-26,-24,'Bakery 🥖',0xe8b06a,[['Fresh bread 🥖',4],['Croissant 🥐',5],['Honey cake 🍯',9]],0],
    [26,-24,'Cheese Market 🧀',0xf2d36b,[['Aged cheese 🧀',6],['Olive basket 🫒',7],['Wine bottle 🍷',14]],0],
-   [-26,24,'Fruit Stall 🍎',0x8fd17a,[['Apple basket 🍎',5],['Peaches 🍑',6],['Flower bunch 💐',8]],Math.PI],
+   [-26,24,'Fruit Stall 🍎',0x8fd17a,[['Apple basket 🍎',5],['Peaches 🍑',6],['Roses 🌹',12]],Math.PI],
    [26,24,'Lantern Maker 🏮',0xe57373,[['Paper lantern 🏮',10],['Music box 🎶',18],['Love letter 💌',3]],Math.PI]
   ].forEach(([dx,dz,n,c,it,ry])=>addShop({name:n,x:mx+dx,z:mz+dz,ry,color:c,apron:0x7b3f00,items:it}));
   for(const [bx,bz,r] of [[mx+10,mz,-Math.PI/2],[mx-10,mz,Math.PI/2]])addBench(bx,bz,r);
@@ -860,8 +860,8 @@ const PASTEL=[0xe8dccb,0xd9b8c4,0xcfe0c4,0xf0e6a8,0xb9c7d9,0xf2c9a0,0xc7d8c1];
     if(blocked(x,z)||inLake(x,z))continue;if(fbm(x*0.03,z*0.03,2)<0.42&&rand()<0.7)continue;addTree(x,z,rand()<0.25?'pine':'oak',rnd(0.8,1.35));}
   for(let k=0;k<22;k++){const a=k/22*6.283;const bx=lake.x+Math.cos(a)*(lake.rx+13),bz=lake.z+Math.sin(a)*(lake.rz+13);addBench(bx,bz,Math.atan2(lake.x-bx,lake.z-bz)+Math.PI);}
   for(let k=0;k<9;k++){const x=d.x+rnd(-d.hx*0.8,d.hx*0.8),z=d.z+rnd(-d.hz*0.7,d.hz*0.7);if(!inLake(x,z))makeAnimal(k%3===0?'cat':'dog',x,z,14);}
-  addShop({name:'Ice Cream 🍦',x:lake.x+lake.rx+22,z:lake.z-6,ry:-Math.PI/2,color:0xffb3d1,apron:0xf06292,items:[['Vanilla cone 🍦',5],['Strawberry sundae 🍓',8],['Mango popsicle 🥭',4]]});
-  addShop({name:'Flower Shop 🌸',x:d.x+10,z:d.z+44,ry:0,color:0xc9f2c0,apron:0x43a047,items:[['Tulip bunch 🌷',6],['Rose bouquet 🌹',12],['Sunflower 🌻',4]]});
+  addShop({name:'Ice Cream 🍦',x:lake.x+lake.rx+22,z:lake.z-6,ry:-Math.PI/2,color:0xffb3d1,apron:0xf06292,items:[['Chocolate ice cream 🍨',5],['Butterscotch ice cream 🍦',5],['Vanilla ice cream 🍦',5]]});
+  addShop({name:'Flower Shop 🌸',x:d.x+10,z:d.z+44,ry:0,color:0xc9f2c0,apron:0x43a047,items:[['Lilies 🪷',8],['Orchids 🪻',10],['Roses 🌹',12]]});
   addSpot(lake.x,lake.z+lake.rz+8,5,'Feed ducks',()=>{giveCoins(1,'The ducks quack happily +1 🪙');},groundAt(lake.x,lake.z+lake.rz+8));
 }
 // =====================================================================
@@ -1132,7 +1132,7 @@ for(const id of ['westhills','northhills','eastheights']){
   for(let k=0;k<9;k++){const bx=s.x-240+k*52,bz=s.z-30;if(!blocked(bx,bz))addBench(bx,bz,Math.PI);}
   { const vx=s.x-30,vz=s.z+40,y=groundAt(vx,vz);if(y>0.5){for(const o of [-3.2,3.2])cyl(vx+o,y,vz,0.1,3,0xeeeeee);PLAIN.add(vx,y+2.4,vz,6.4,1.6,0.1,0,0xffffff);addSpot(vx,vz+4,5,'Play volleyball',()=>giveCoins(2,'Great rally! +2 🪙'),y);}}
   addShop({name:'Surf Shack 🏄',x:s.x+30,z:s.z-12,ry:Math.PI,color:0x4dd0e1,apron:0x00838f,items:[['Surfboard 🏄',30],['Sun hat 👒',8],['Coconut drink 🥥',5]]});
-  addShop({name:'Ice Cream Parlor 🍦',x:s.x-60,z:s.z-12,ry:Math.PI,color:0xffb3d1,apron:0xf06292,items:[['Vanilla cone 🍦',5],['Strawberry sundae 🍓',8],['Mango popsicle 🥭',4]]});
+  addShop({name:'Ice Cream Parlor 🍦',x:s.x-60,z:s.z-12,ry:Math.PI,color:0xffb3d1,apron:0xf06292,items:[['Chocolate ice cream 🍨',5],['Butterscotch ice cream 🍦',5],['Vanilla ice cream 🍦',5]]});
   addShop({name:'Beach Eats 🍕',x:s.x+0,z:s.z-12,ry:Math.PI,color:0xffcf7a,apron:0xef6c00,items:[['Pizza slice 🍕',8],['Sushi box 🍣',15],['Dinner date 🍽️',25]]});
   addShop({name:'Beach Gifts 🎁',x:s.x+90,z:s.z-12,ry:Math.PI,color:0xb9d6ff,apron:0x1565c0,items:[['Teddy bear 🧸',12],['Handwritten letter 💌',3],['Movie night 🎬',20]]});
   const w=DI.westbeach,e=DI.eastbeach;
