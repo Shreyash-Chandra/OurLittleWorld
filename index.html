@@ -430,7 +430,8 @@ function addTree(x,z,kind,s){
   }
   return true;
 }
-function addRock(x,z,s){const y=groundAt(x,z);if(y<0.2)return;if(s>0.9)addObst(x,z,s*0.7);ROCKS.add(x,y+s*0.2,z,s*1.2,s*0.8,s,rand()*6,pick([0x7d766d,0x8a8378,0x6f6a62]),rand()*0.5,rand()*0.5);}
+const ROCKLIST=[];
+function addRock(x,z,s){const y=groundAt(x,z);if(y<0.2)return;ROCKLIST.push({x,z,s,top:y+s*0.85});if(s>0.9)addObst(x,z,s*0.7);ROCKS.add(x,y+s*0.2,z,s*1.2,s*0.8,s,rand()*6,pick([0x7d766d,0x8a8378,0x6f6a62]),rand()*0.5,rand()*0.5);}
 // ---------- canvas signs ----------
 function canvasTex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.anisotropy=4;return t;}
 function signMesh(text,w,h,bg,fg,font){
@@ -1360,7 +1361,7 @@ const toggleHold=()=>{state.holding=!state.holding;
   if(NET.remote&&state.holding){const near=Math.hypot(partner.position.x-state.pos.x,partner.position.z-state.pos.z)<3.8;toast(near?'Holding out your hand 💕 (she needs to hold yours too)':'Walk up to her to hold hands 💕');}
   else toast(state.holding?'Holding hands 💕':'Let go');};
 function toggleLie(){if(state.vehicle||state.pass||state.ride)return;if(state.sitting)standUp();state.lying=!state.lying;toast(state.lying?'Lying under the sky':'Up you get');}
-function standUp(){if(state.vehicle||state.pass||state.ride)return;state.sitting=false;state.lying=false;me.rotation.set(0,me.rotation.y,0);}
+function standUp(){if(state.vehicle||state.pass||state.ride)return;if(state.rockOut){state.pos.set(state.rockOut.x,0,state.rockOut.z);state.rockOut=null;}state.sitting=false;state.lying=false;me.rotation.set(0,me.rotation.y,0);}
 function teleportTo(x,y,z,msg){
   state.vehicle=null;state.pass=null;state.ride=null;state.sitting=false;state.lying=false;state.plat=null;state.pos.set(x,0,z);
   if(y>groundAt(x,z)+5)state.plat=PLAT.find(p=>Math.abs(x-p.x)<=p.hx+1&&Math.abs(z-p.z)<=p.hz+1&&Math.abs(p.y-y)<4)||null;
@@ -1527,7 +1528,10 @@ function nearbyActions(){
   if(state.sitting||state.lying)a.push({label:'Stand up',run:standUp});
   else{
     let bb=null,bd=4;for(const b of benches){const d=Math.hypot(b.seatPos.x-p.x,b.seatPos.z-p.z);if(d<bd&&Math.abs(b.seatPos.y-1.05-my)<3){bd=d;bb=b;}}
-    if(bb)a.push({label:'Sit down',run:()=>{state.sitting=true;state.lying=false;state.pos.set(bb.seatPos.x,0,bb.seatPos.z);me.rotation.y=bb.rot;me.position.set(bb.seatPos.x,bb.seatPos.y-0.8,bb.seatPos.z);toast('Sitting together');}});
+    if(!bb){let rk=null,rd=1e9;for(const r of ROCKLIST){if(r.s<0.6)continue;const d=Math.hypot(r.x-p.x,r.z-p.z)-r.s*1.1;if(d<2.4&&d<rd&&Math.abs(r.top-my)<r.s*1.4+2.5){rd=d;rk=r;}}
+      if(rk)a.push({label:'Sit on the rock',run:()=>{state.rockOut={x:p.x,z:p.z};state.sitting=true;state.lying=false;state.plat=null;state.pos.set(rk.x,0,rk.z);
+        me.rotation.set(0,Math.atan2(p.x-rk.x,p.z-rk.z),0);me.position.set(rk.x,rk.top-0.55,rk.z);toast('Sitting on the rock 🪨');}});}
+    if(bb)a.push({label:'Sit down',run:()=>{state.rockOut=null;state.sitting=true;state.lying=false;state.pos.set(bb.seatPos.x,0,bb.seatPos.z);me.rotation.y=bb.rot;me.position.set(bb.seatPos.x,bb.seatPos.y-0.8,bb.seatPos.z);toast('Sitting together');}});
   }
   for(let i=0;i<SHOPS.length;i++){const s=SHOPS[i];if(Math.abs(s.pos.x-p.x)<5&&Math.abs(s.pos.z-p.z)<5){a.push({label:'Browse '+s.name,run:()=>{openShop(i);toast(GREET[Math.floor(Math.random()*GREET.length)]);}});break;}}
   for(const an of animals){if(Math.abs(an.group.position.x-p.x)<4&&Math.abs(an.group.position.z-p.z)<4){a.push({label:'Pet the '+an.kind,run:()=>petAnimal(an)});break;}}
