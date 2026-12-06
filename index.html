@@ -1342,10 +1342,11 @@ function updateSky(dt){
 }
 // ---------- state & input ----------
 const spawn=DI.centralpark;
-const state={pos:new THREE.Vector3(spawn.x+18,0,spawn.z+46),yaw:Math.PI,sitting:false,lying:false,holding:false,vehicle:null,ride:null,plat:null,petUntil:0,run:false};
+const state={pos:new THREE.Vector3(spawn.x+18,0,spawn.z+46),yaw:Math.PI,sitting:false,lying:false,holding:false,vehicle:null,pass:null,ride:null,plat:null,petUntil:0,run:false};
 const keys={},joy={x:0,y:0};
 let camYaw=0,camPitch=0.32;
 addEventListener('keydown',e=>{keys[e.code]=true;if(e.key==='?')$('hud').classList.toggle('open');
+  if((e.code==='Digit2'||e.code==='Digit3')&&currentActions[+e.code.slice(5)-1]&&$('panel').style.display!=='block')currentActions[+e.code.slice(5)-1].run();
   if(e.code==='KeyE'&&currentActions[0]&&$('panel').style.display!=='block')currentActions[0].run();
   if(e.code==='KeyH')toggleHold();if(e.code==='KeyL')toggleLie();if(e.code==='Space'){e.preventDefault();standUp();}
   if(e.code==='KeyV')firstPerson=!firstPerson;if(e.code==='KeyT'){gameH=(gameH+1)%24;toast('Time skipped forward 1 hour');}
@@ -1358,10 +1359,10 @@ addEventListener('mousemove',e=>{if(!drag)return;camYaw-=(e.clientX-lx)*0.005;ca
 const toggleHold=()=>{state.holding=!state.holding;
   if(NET.remote&&state.holding){const near=Math.hypot(partner.position.x-state.pos.x,partner.position.z-state.pos.z)<3.8;toast(near?'Holding out your hand 💕 (she needs to hold yours too)':'Walk up to her to hold hands 💕');}
   else toast(state.holding?'Holding hands 💕':'Let go');};
-function toggleLie(){if(state.vehicle||state.ride)return;if(state.sitting)standUp();state.lying=!state.lying;toast(state.lying?'Lying under the sky':'Up you get');}
-function standUp(){if(state.vehicle||state.ride)return;state.sitting=false;state.lying=false;me.rotation.set(0,me.rotation.y,0);}
+function toggleLie(){if(state.vehicle||state.pass||state.ride)return;if(state.sitting)standUp();state.lying=!state.lying;toast(state.lying?'Lying under the sky':'Up you get');}
+function standUp(){if(state.vehicle||state.pass||state.ride)return;state.sitting=false;state.lying=false;me.rotation.set(0,me.rotation.y,0);}
 function teleportTo(x,y,z,msg){
-  state.vehicle=null;state.ride=null;state.sitting=false;state.lying=false;state.plat=null;state.pos.set(x,0,z);
+  state.vehicle=null;state.pass=null;state.ride=null;state.sitting=false;state.lying=false;state.plat=null;state.pos.set(x,0,z);
   if(y>groundAt(x,z)+5)state.plat=PLAT.find(p=>Math.abs(x-p.x)<=p.hx+1&&Math.abs(z-p.z)<=p.hz+1&&Math.abs(p.y-y)<4)||null;
   me.position.set(x,state.plat?state.plat.y:Math.max(groundAt(x,z),y),z);partner.position.set(x-2,me.position.y,z+2);partner.rotation.set(0,0,0);
   camera.position.set(x,me.position.y+6,z+10);if(msg)toast(msg);
@@ -1390,6 +1391,11 @@ function addVehicle(kind,x,z,yaw,col){const g=kind==='bike'?makeMotorbike():make
   addVehicle('car',DI.university.x,DI.university.z+70,0,0xfdd835);addVehicle('bike',DI.sunwave.x+20,DI.sunwave.z-30,0);addVehicle('car',DI.tech.x,DI.tech.z+70,0,0x26c6da);addVehicle('bike',DI.village.x+20,DI.village.z+26,0);
   addVehicle('car',DI.crystal.x-40,DI.crystal.z+40,0,0xffffff);addVehicle('bike',DI.financial.x,DI.financial.z+80,0);addVehicle('car',DI.sports.x+90,DI.sports.z+46,0,0xff6f00);}
 function ride(v){state.vehicle=v;state.sitting=false;state.lying=false;state.plat=null;toast(v.kind==='bike'?'Hop on! W/↑ go · A/D steer · S brake':'Get in! W/↑ go · A/D steer · S brake');}
+function seatPos(v){const s=Math.sin(v.yaw),c=Math.cos(v.yaw);
+  return v.kind==='bike'?{x:v.pos.x-s*1.5,z:v.pos.z-c*1.5,y:v.pos.y+1.2}:{x:v.pos.x+c*1.1,z:v.pos.z-s*1.1,y:v.pos.y+0.9};}
+function sitPass(v){state.pass=v;state.vehicle=null;state.sitting=false;state.lying=false;state.plat=null;toast('You are riding along 💕 (E to get off)');}
+function leavePass(){const v=state.pass;state.pass=null;state.pos.set(v.pos.x+Math.cos(v.yaw)*2.6,0,v.pos.z-Math.sin(v.yaw)*2.6);if(!canStand(state.pos.x,state.pos.z))state.pos.set(v.pos.x,0,v.pos.z);}
+function passUpdate(dt){const v=state.pass,p=seatPos(v);me.position.set(p.x,p.y,p.z);me.rotation.y=v.yaw;state.pos.set(p.x,0,p.z);}
 function getOff(){const v=state.vehicle;state.vehicle=null;let sx=2.4;state.pos.set(v.pos.x+Math.cos(v.yaw)*sx,0,v.pos.z-Math.sin(v.yaw)*sx);if(!canStand(state.pos.x,state.pos.z))state.pos.set(v.pos.x,0,v.pos.z);v.speed=0;v.onRoad=false;}
 function nearestCarRoad(x,z){
   const kx=Math.floor(x/48),kz=Math.floor(z/48);let best=null,bd=1e9;
@@ -1515,6 +1521,8 @@ const NOCOOL=new Set(['Elevator','Down','Ferris Wheel','Cast a line','Take a sce
 function nearbyActions(){
   const a=[],p=state.pos,my=me.position.y;
   if(state.vehicle){a.push({label:'Get off',run:getOff});return a;}
+  if(state.pass){const vi=vehicles.indexOf(state.pass);a.push({label:'Get off',run:leavePass});
+    if(!(NET.remote&&NET.rv===vi))a.push({label:'Move to the driver seat',run:()=>{const v=state.pass;state.pass=null;ride(v);}});return a;}
   if(state.ride){if(!state.ride.w)a.push({label:'End ride',run:endRide});return a;}
   if(state.sitting||state.lying)a.push({label:'Stand up',run:standUp});
   else{
@@ -1525,14 +1533,17 @@ function nearbyActions(){
   for(const an of animals){if(Math.abs(an.group.position.x-p.x)<4&&Math.abs(an.group.position.z-p.z)<4){a.push({label:'Pet the '+an.kind,run:()=>petAnimal(an)});break;}}
   for(const s of SPOTS){if(Math.abs(s.pos.x-p.x)<s.r&&Math.abs(s.pos.z-p.z)<s.r&&Math.abs(s.pos.y-my)<6){
     a.push({label:VERB[s.label]||s.label,run:()=>{if(!NOCOOL.has(s.label)&&s.until>performance.now()){toast('Come back in a little while');return;}s.run();if(!NOCOOL.has(s.label))s.until=performance.now()+30000;}});}}
-  for(const v of vehicles){if(Math.abs(v.pos.x-p.x)<4.5&&Math.abs(v.pos.z-p.z)<4.5){a.push({label:v.kind==='bike'?'Ride the motorbike':'Ride the car',run:()=>ride(v)});break;}}
+  for(let vi=0;vi<vehicles.length;vi++){const v=vehicles[vi];if(Math.abs(v.pos.x-p.x)<4.5&&Math.abs(v.pos.z-p.z)<4.5){const bk=v.kind==='bike',rem=NET.remote;
+    const vs=[];if(!(rem&&NET.rv===vi))vs.push({label:bk?'Drive the motorbike':'Drive the car',run:()=>ride(v)});
+    if(!(rem&&NET.rpv===vi)&&(rem||false))vs.push({label:bk?'Ride along on the motorbike':'Ride along in the car',run:()=>sitPass(v)});
+    a.unshift(...vs);break;}}
   return a;
 }
 let currentActions=[],lastSig='';
 const keyHint=COARSE?'Tap to':'Press E to';const lc=s=>s.charAt(0).toLowerCase()+s.slice(1);
 setInterval(()=>{
   currentActions=nearbyActions().slice(0,3);const pr=$('prompt'),sig=currentActions.map(a=>a.label).join('|');
-  if(sig!==lastSig){lastSig=sig;pr.innerHTML=currentActions.map((a,i)=>`<span class="act" data-i="${i}">${i===0?keyHint+' '+lc(a.label):a.label}</span>`).join('');}
+  if(sig!==lastSig){lastSig=sig;pr.innerHTML=currentActions.map((a,i)=>`<span class="act" data-i="${i}">${i===0?keyHint+' '+lc(a.label):(COARSE?'':'['+(i+1)+'] ')+a.label}</span>`).join('');}
   pr.classList.toggle('show',currentActions.length>0&&$('panel').style.display!=='block');
 },120);
 $('prompt').addEventListener('click',e=>{const i=e.target.dataset.i;if(i!==undefined&&currentActions[i])currentActions[i].run();});
@@ -1617,7 +1628,7 @@ function emojiOf(n){const m=[...n.matchAll(/\p{Extended_Pictographic}\uFE0F?/gu)
 let gift=null,waveUntil=0,hopUntil=0,prevBump=0;
 function giveGift(name){
   closePanel();const e=emojiOf(name);
-  if(state.vehicle||state.ride||state.sitting||state.lying){toast('Stand next to her to give it 💝');return;}
+  if(state.vehicle||state.pass||state.ride||state.sitting||state.lying){toast('Stand next to her to give it 💝');return;}
   if(NET.remote&&Math.hypot(partner.position.x-state.pos.x,partner.position.z-state.pos.z)>9){toast('Walk up to her first 💝');return;}
   const dx=partner.position.x-state.pos.x,dz=partner.position.z-state.pos.z;state.yaw=Math.atan2(dx,dz);
   const s=emojiSprite(e,1.7);scene.add(s);gift={s,t0:clockT,dur:1.4,name,e,from:me,to:partner};waveUntil=clockT+1.0;
@@ -1719,7 +1730,7 @@ function cameraUpdate(dt){
     camera.position.set(me.position.x,hy,me.position.z);
     camera.lookAt(me.position.x-Math.sin(camYaw)*cp*50,hy-sp*50,me.position.z-Math.cos(camYaw)*cp*50);me.visible=false;return;}
   me.visible=true;
-  const dist=state.ride&&state.ride.camNow?state.ride.camNow:state.vehicle?(state.vehicle.kind==='bike'?11:14):7.5,ty=me.position.y+(state.vehicle?3.2:2.6);
+  const dist=state.ride&&state.ride.camNow?state.ride.camNow:(state.vehicle||state.pass)?((state.vehicle||state.pass).kind==='bike'?11:14):7.5,ty=me.position.y+((state.vehicle||state.pass)?3.2:2.6);
   let cx=me.position.x+Math.sin(camYaw)*cp*dist,cz=me.position.z+Math.cos(camYaw)*cp*dist,cy=ty+sp*dist;
   const g=groundAt(cx,cz)+1.0;if(cy<g)cy=g;
   camera.position.x+=(cx-camera.position.x)*Math.min(1,dt*14);camera.position.y+=(cy-camera.position.y)*Math.min(1,dt*14);camera.position.z+=(cz-camera.position.z)*Math.min(1,dt*14);
@@ -1732,10 +1743,11 @@ function frame(now){
   partner.position.y-=prevBump;me.position.y-=prevBumpMe;
   let moving=false;
   if(state.vehicle)driveUpdate(dt);
+  else if(state.pass)passUpdate(dt);
   else if(state.ride)updateRide();
   else moving=moveUpdate(dt);
-  if(!state.vehicle&&!state.ride)poseAvatar(me,t,moving,state.sitting,state.lying,state.holding?'R':null,t<waveUntil);
-  else if(state.vehicle)poseAvatar(me,t,false,true,false,null,false);
+  if(!state.vehicle&&!state.pass&&!state.ride)poseAvatar(me,t,moving,state.sitting,state.lying,state.holding?'R':null,t<waveUntil);
+  else if(state.vehicle||state.pass)poseAvatar(me,t,false,true,false,null,false);
   else poseAvatar(me,t,false,true,false,state.holding?'R':null,false);
   lastMoving=moving;
   if(NET.remote)remoteUpdate(dt,t);else partnerUpdate(dt,t,moving);
@@ -1760,7 +1772,7 @@ requestAnimationFrame(frame);
 //  Together mode: live sync with her through the platform's room (presence).
 //  Alone, the page works exactly as before with a companion walking beside you.
 // =====================================================================
-const NET={room:null,remote:null,rid:null,first:true,gs:0,ge:'',gn:'',off:0,followId:null,last:'',lastT:0,lastTs:0,known:{},plane:null};
+const NET={rv:-1,rpv:-1,room:null,remote:null,rid:null,first:true,gs:0,ge:'',gn:'',off:0,followId:null,last:'',lastT:0,lastTs:0,known:{},plane:null};
 const jt=Date.now()+Math.random();NET.role=undefined;
 function sharedT(){return (Date.now()+NET.off)/1000;}
 const r2=v=>Math.round(v*100)/100;
@@ -1780,7 +1792,7 @@ function netPeers(list){
   NET.remote=others[0]||null;NET.rid=NET.remote?NET.remote.peer:null;
   if(NET.remote&&!had&&NET.role===undefined){NET.role=(jt<NET.remote.presence.jt)?1:2;if(NET.role===2)swapLooks();}
   if(NET.remote&&!had){NET.first=true;toast('💕 She is here! You are together now');netEl.textContent='💕 together · you are player '+NET.role;}
-  if(!NET.remote&&had){toast('She left the world. Your companion is back.');netEl.textContent='waiting for her…';partner.rotation.set(0,0,0);}
+  if(!NET.remote&&had){NET.rv=-1;NET.rpv=-1;toast('She left the world. Your companion is back.');netEl.textContent='waiting for her…';partner.rotation.set(0,0,0);}
   for(const p of others){const gs=p.presence.gs;if(gs===undefined)continue;
     if(NET.known[p.peer]===undefined)NET.known[p.peer]=gs;
     else if(gs!==NET.known[p.peer]){NET.known[p.peer]=gs;receiveGift(p.presence.ge,p.presence.gn);}}
@@ -1795,11 +1807,20 @@ function remoteUpdate(dt,t){
   const d=Math.hypot(tx-partner.position.x,tz-partner.position.z);
   if(d>40||NET.first){partner.position.set(tx,ty,tz);partner.rotation.y=s.q||0;NET.first=false;}
   else{const k=Math.min(1,dt*14);partner.position.x+=(tx-partner.position.x)*k;partner.position.z+=(tz-partner.position.z)*k;partner.position.y+=(ty-partner.position.y)*k;}
-  const lying=!!(f&2),sit=!!(f&1)||!!(f&64)||!!(f&128);
+  const lying=!!(f&2),sit=!!(f&1)||!!(f&64)||!!(f&128)||!!(f&256);
   partner.rotation.order='YXZ';partner.rotation.y+=angd(s.q||0,partner.rotation.y)*Math.min(1,dt*12);partner.rotation.x=lying?-Math.PI/2:0;
   const near=Math.hypot(me.position.x-partner.position.x,me.position.z-partner.position.z)<3.8;
   poseAvatar(partner,t,!!(f&16)&&!sit&&!lying,sit,lying,((f&4)&&state.holding&&near)?'L':null,!!(f&32));
-  if(s.v>=0&&vehicles[s.v]&&vehicles[s.v]!==state.vehicle){const v=vehicles[s.v];v.pos.x=s.vx;v.pos.z=s.vz;v.pos.y=groundAt(s.vx,s.vz);v.mesh.rotation.y=s.vq||0;}
+  // holding hands: when she walks and I am standing still, I am gently pulled along with her
+  if(state.holding&&(f&4)&&(f&16)&&!lastMoving&&!sit&&!lying&&!(f&448)&&!state.sitting&&!state.lying&&!state.vehicle&&!state.pass&&!state.ride){
+    const dx=partner.position.x-state.pos.x,dz=partner.position.z-state.pos.z,dd=Math.hypot(dx,dz);
+    if(dd>2.6&&dd<30){const st=Math.min(dd-2.2,Math.max(5,dd*5)*dt),nx=state.pos.x+dx/dd*st,nz=state.pos.z+dz/dd*st;
+      if(canStand(nx,nz)){state.pos.x=nx;state.pos.z=nz;state.yaw=Math.atan2(dx,dz);}}}
+  NET.rv=(s.v>=0&&!(f&256))?s.v:-1;NET.rpv=(f&256)?s.v:-1;
+  if(NET.rv>=0&&vehicles[NET.rv]&&vehicles[NET.rv]!==state.vehicle){const v=vehicles[NET.rv],k=Math.min(1,dt*14);
+    if(Math.hypot(s.vx-v.pos.x,s.vz-v.pos.z)>20){v.pos.x=s.vx;v.pos.z=s.vz;v.yaw=s.vq||0;}
+    else{v.pos.x+=(s.vx-v.pos.x)*k;v.pos.z+=(s.vz-v.pos.z)*k;v.yaw+=angd(s.vq||0,v.yaw)*k;}
+    v.pos.y=surfY(v.pos.x,v.pos.z);v.mesh.rotation.y=v.yaw;v.speed=0;}
   if(s.rt===4){if(!NET.plane)NET.plane=newPlane();NET.plane.visible=true;NET.plane.position.set(tx,ty-1.1,tz);NET.plane.rotation.y=s.q||0;}
   else if(NET.plane)NET.plane.visible=false;
 }
@@ -1810,10 +1831,10 @@ function netUpdate(dt,t){
     if(h&&h.presence.h!==undefined){const dh=((h.presence.h-gameH+36)%24)-12;if(Math.abs(dh)>0.05)gameH=(gameH+dh+24)%24;else gameH=(gameH+dh*Math.min(1,dt*2)+24)%24;
       if(h.presence.ts)NET.off=h.presence.ts-h.updatedAt;}}
   if(t-NET.lastT<0.05)return;
-  const r=state.ride,veh=state.vehicle?vehicles.indexOf(state.vehicle):-1;
-  const f=(state.sitting?1:0)|(state.lying?2:0)|(state.holding?4:0)|(lastMoving?16:0)|(t<waveUntil?32:0)|(state.vehicle?64:0)|(r?128:0);
+  const r=state.ride,veh=state.vehicle?vehicles.indexOf(state.vehicle):(state.pass?vehicles.indexOf(state.pass):-1);
+  const f=(state.sitting?1:0)|(state.lying?2:0)|(state.holding?4:0)|(lastMoving?16:0)|(t<waveUntil?32:0)|(state.vehicle?64:0)|(r?128:0)|(state.pass?256:0);
   const o={x:r2(me.position.x),y:r2(me.position.y),z:r2(me.position.z),q:r2(me.rotation.y),f,v:veh,jt,h:r2(gameH),gs:NET.gs,ge:NET.ge,gn:NET.gn,rt:r?(r.w?1:r.type==='coaster'?2:r.plane?4:3):0};
-  if(veh>=0){const v=state.vehicle;o.vx=r2(v.pos.x);o.vz=r2(v.pos.z);o.vq=r2(v.yaw);}
+  if(veh>=0&&state.vehicle){const v=state.vehicle;o.vx=r2(v.pos.x);o.vz=r2(v.pos.z);o.vq=r2(v.yaw);}
   const key=JSON.stringify(o);
   if(key===NET.last&&t-NET.lastTs<0.6)return;
   NET.last=key;NET.lastT=t;
