@@ -1817,10 +1817,13 @@ function remoteUpdate(dt,t){
     if(dd>2.6&&dd<30){const st=Math.min(dd-2.2,Math.max(5,dd*5)*dt),nx=state.pos.x+dx/dd*st,nz=state.pos.z+dz/dd*st;
       if(canStand(nx,nz)){state.pos.x=nx;state.pos.z=nz;state.yaw=Math.atan2(dx,dz);}}}
   NET.rv=(s.v>=0&&!(f&256))?s.v:-1;NET.rpv=(f&256)?s.v:-1;
-  if(NET.rv>=0&&vehicles[NET.rv]&&vehicles[NET.rv]!==state.vehicle){const v=vehicles[NET.rv],k=Math.min(1,dt*22),age=Math.min(0.12,Math.max(0,(Date.now()-(p.updatedAt||Date.now()))/1000)),sp=s.vs||0,
-      gx=s.vx+Math.sin(s.vq||0)*sp*age,gz=s.vz+Math.cos(s.vq||0)*sp*age;
-    if(Math.hypot(gx-v.pos.x,gz-v.pos.z)>20){v.pos.x=gx;v.pos.z=gz;v.yaw=s.vq||0;}
-    else{v.pos.x+=(gx-v.pos.x)*k;v.pos.z+=(gz-v.pos.z)*k;v.yaw+=angd(s.vq||0,v.yaw)*k;}
+  if(NET.rv>=0&&vehicles[NET.rv]&&vehicles[NET.rv]!==state.vehicle){const v=vehicles[NET.rv],k=Math.min(1,dt*35),
+      T=Math.min(0.4,Math.max(0,(Date.now()-(p.updatedAt||Date.now()))/1000)+(NET.room.rtt||0)/2000),sp=s.vs||0,w=s.vw||0,y0=s.vq||0;
+    let gx,gz,gy=y0+w*T;
+    if(Math.abs(w)>0.02){gx=s.vx+sp/w*(Math.cos(y0)-Math.cos(gy));gz=s.vz+sp/w*(Math.sin(gy)-Math.sin(y0));}
+    else{gx=s.vx+Math.sin(y0)*sp*T;gz=s.vz+Math.cos(y0)*sp*T;}
+    if(Math.hypot(gx-v.pos.x,gz-v.pos.z)>20){v.pos.x=gx;v.pos.z=gz;v.yaw=gy;}
+    else{v.pos.x+=(gx-v.pos.x)*k;v.pos.z+=(gz-v.pos.z)*k;v.yaw+=angd(gy,v.yaw)*k;}
     v.pos.y=surfY(v.pos.x,v.pos.z);v.mesh.rotation.y=v.yaw;v.speed=0;}
   // keep her glued to her seat on the vehicle so she never trails behind it
   {let sv=null,dr=false;
@@ -1841,10 +1844,10 @@ function netUpdate(dt,t){
   const r=state.ride,veh=state.vehicle?vehicles.indexOf(state.vehicle):(state.pass?vehicles.indexOf(state.pass):-1);
   const f=(state.sitting?1:0)|(state.lying?2:0)|(state.holding?4:0)|(lastMoving?16:0)|(t<waveUntil?32:0)|(state.vehicle?64:0)|(r?128:0)|(state.pass?256:0);
   const o={x:r2(me.position.x),y:r2(me.position.y),z:r2(me.position.z),q:r2(me.rotation.y),f,v:veh,jt,h:r2(gameH),gs:NET.gs,ge:NET.ge,gn:NET.gn,rt:r?(r.w?1:r.type==='coaster'?2:r.plane?4:3):0};
-  if(veh>=0&&state.vehicle){const v=state.vehicle;o.vs=r2(v.speed);o.vx=r2(v.pos.x);o.vz=r2(v.pos.z);o.vq=r2(v.yaw);}
+  if(veh>=0&&state.vehicle){const v=state.vehicle;const dtv=Math.max(0.001,t-(NET.pvt||t-0.05));o.vw=r2(Math.max(-3,Math.min(3,angd(v.yaw,NET.pvq===undefined?v.yaw:NET.pvq)/dtv)));NET.pvq=v.yaw;NET.pvt=t;o.vs=r2(v.speed);o.vx=r2(v.pos.x);o.vz=r2(v.pos.z);o.vq=r2(v.yaw);}
   const key=JSON.stringify(o);
   if(key===NET.last&&t-NET.lastTs<0.6)return;
-  NET.last=key;NET.lastT=t;
+  NET.last=key;NET.lastT=t;if(NET.room.rtt!==undefined&&NET.remote&&t-(NET.pt||0)>1){NET.pt=t;netEl.textContent='💕 together · '+Math.round(NET.room.rtt)+'ms';}
   if(t-NET.lastTs>=0.6){o.ts=Date.now();NET.lastTs=t;}
   NET.room.presence(o).catch(()=>{});
 }
@@ -1865,15 +1868,19 @@ function makeSupabaseRoom(code){
     if(!payload||payload.id===id)return;
     others[payload.id]={peer:payload.id,isMe:false,kind:'viewer',presence:payload.s,updatedAt:Date.now()};fire();});
   ch.on('broadcast',{event:'bye'},({payload})=>{if(payload&&others[payload.id]){delete others[payload.id];fire();}});
+  const api={rtt:undefined};
+  ch.on('broadcast',{event:'ping'},({payload})=>{if(payload&&payload.id!==id)ch.send({type:'broadcast',event:'pong',payload:{to:payload.id,ts:payload.ts}});});
+  ch.on('broadcast',{event:'pong'},({payload})=>{if(payload&&payload.to===id){const r=Date.now()-payload.ts;api.rtt=api.rtt===undefined?r:api.rtt*0.7+r*0.3;}});
+  setInterval(()=>{try{ch.send({type:'broadcast',event:'ping',payload:{id,ts:Date.now()}});}catch(e){}},1500);
   ch.subscribe(st=>{if(st==='SUBSCRIBED'){const t=document.getElementById('net');if(t&&t.textContent==='solo')t.textContent='waiting for her…';}});
   setInterval(()=>{const n=Date.now();let ch2=false;for(const k in others)if(n-others[k].updatedAt>4000){delete others[k];ch2=true;}if(ch2)fire();},1000);
   const flush=()=>{timer=null;lastSend=Date.now();if(pend){ch.send({type:'broadcast',event:'p',payload:{id,s:pend}});pend=null;}};
   addEventListener('beforeunload',()=>{try{ch.send({type:'broadcast',event:'bye',payload:{id}});}catch(e){}});
-  return{
+  return Object.assign(api,{
     presence:async o=>{mine=o;pend=o;const w=Date.now()-lastSend;if(w>=30)flush();else if(!timer)timer=setTimeout(flush,30-w);},
     peers:()=>list(),
     onPeers:f=>{subs.push(f);return()=>{};}
-  };
+  });
 }
 if(!(window.claude&&claude.use)&&window.supabase&&!SUPABASE_URL.startsWith('PASTE')){
   const code=(new URLSearchParams(location.search).get('room')||'our-little-world').toLowerCase();
