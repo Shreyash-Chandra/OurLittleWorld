@@ -431,7 +431,10 @@ function addTree(x,z,kind,s){
   return true;
 }
 const ROCKLIST=[];
-function addRock(x,z,s){const y=groundAt(x,z);if(y<0.2)return;ROCKLIST.push({x,z,s,top:y+s*0.85});if(s>0.9)addObst(x,z,s*0.7);ROCKS.add(x,y+s*0.2,z,s*1.2,s*0.8,s,rand()*6,pick([0x7d766d,0x8a8378,0x6f6a62]),rand()*0.5,rand()*0.5);}
+function addRock(x,z,s){const y=groundAt(x,z);if(y<0.2)return;if(s>0.9)addObst(x,z,s*0.7);
+  const ry=rand()*6,col=pick([0x7d766d,0x8a8378,0x6f6a62]),rx=rand()*0.5,rz=rand()*0.5;
+  ROCKLIST.push({x,z,s,top:y+s*0.85,cy:y+s*0.2,sx:s*1.2,sy:s*0.8,sz:s,ry,rx,rz});
+  ROCKS.add(x,y+s*0.2,z,s*1.2,s*0.8,s,ry,col,rx,rz);}
 // ---------- canvas signs ----------
 function canvasTex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.anisotropy=4;return t;}
 function signMesh(text,w,h,bg,fg,font){
@@ -1529,8 +1532,13 @@ function nearbyActions(){
   else{
     let bb=null,bd=4;for(const b of benches){const d=Math.hypot(b.seatPos.x-p.x,b.seatPos.z-p.z);if(d<bd&&Math.abs(b.seatPos.y-1.05-my)<3){bd=d;bb=b;}}
     if(!bb){let rk=null,rd=1e9;for(const r of ROCKLIST){if(r.s<0.6)continue;const d=Math.hypot(r.x-p.x,r.z-p.z)-r.s*1.1;if(d<2.4&&d<rd&&Math.abs(r.top-my)<r.s*1.4+2.5){rd=d;rk=r;}}
-      if(rk)a.push({label:'Sit on the rock',run:()=>{state.rockOut={x:p.x,z:p.z};state.sitting=true;state.lying=false;state.plat=null;const off=NET.role===1?-1:NET.role===2?1:0,lat=Math.min(0.8,rk.s*0.4)*off,sx=rk.x+lat,sz=rk.z;state.pos.set(sx,0,sz);
-        me.rotation.set(0,Math.atan2(p.x-rk.x,p.z-rk.z),0);me.position.set(sx,rk.top-0.3,sz);toast('Sitting on the rock 🪨');}});}
+      if(rk)a.push({label:'Sit on the rock',run:()=>{state.rockOut={x:p.x,z:p.z};state.sitting=true;state.lying=false;state.plat=null;const th=Math.atan2(-rk.x,-rk.z),rgx=Math.cos(th),rgz=-Math.sin(th);
+        let slot=NET.role===2?1:-1;
+        if(NET.remote){const dxp=partner.position.x-rk.x,dzp=partner.position.z-rk.z;if(Math.hypot(dxp,dzp)<rk.s*1.6+1)slot=(dxp*rgx+dzp*rgz)>0?-1:1;}
+        const lat=Math.min(0.85,rk.s*0.4)*slot,sx=rk.x+rgx*lat,sz=rk.z+rgz*lat;
+        let sy=rk.top;{const mm=new THREE.Mesh(ROCKG);mm.position.set(rk.x,rk.cy,rk.z);mm.scale.set(rk.sx,rk.sy,rk.sz);mm.rotation.set(rk.rx,rk.ry,rk.rz,'YXZ');mm.updateMatrixWorld(true);
+          const rc=new THREE.Raycaster(new THREE.Vector3(sx,rk.top+8,sz),new THREE.Vector3(0,-1,0),0,30),h=rc.intersectObject(mm,false)[0];if(h)sy=h.point.y;}
+        state.pos.set(sx,0,sz);me.rotation.set(0,th,0);me.position.set(sx,sy-0.62,sz);toast('Sitting on the rock 🪨');}});}
     if(bb)a.push({label:'Sit down',run:()=>{state.rockOut=null;state.sitting=true;state.lying=false;state.pos.set(bb.seatPos.x,0,bb.seatPos.z);me.rotation.y=bb.rot;me.position.set(bb.seatPos.x,bb.seatPos.y-0.8,bb.seatPos.z);toast('Sitting together');}});
   }
   for(let i=0;i<SHOPS.length;i++){const s=SHOPS[i];if(Math.abs(s.pos.x-p.x)<5&&Math.abs(s.pos.z-p.z)<5){a.push({label:'Browse '+s.name,run:()=>{openShop(i);toast(GREET[Math.floor(Math.random()*GREET.length)]);}});break;}}
